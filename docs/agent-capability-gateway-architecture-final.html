@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Agent Capability Gateway 企业级能力开放网关架构设计">
+<title>Agent Capability Gateway｜架构设计</title>
+<style>
+:root{--ink:#202936;--muted:#647184;--line:#dce2e9;--paper:#fff;--canvas:#f4f6f8;--accent:#315b82;--accent-soft:#edf3f8;--code:#f3f5f7;--warn:#fff7e8;--warn-line:#e7c77e;--green:#edf5f0}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+a{color:#285b86;text-decoration:none}a:hover{text-decoration:underline}.page{max-width:1420px;margin:0 auto;display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;padding:28px}
+nav{position:sticky;top:22px;align-self:start;max-height:calc(100vh - 44px);overflow:auto;background:var(--paper);border:1px solid var(--line);padding:20px 18px;border-radius:8px}
+nav .brand{font-size:12px;letter-spacing:.12em;color:var(--muted);font-weight:700;margin-bottom:8px}nav h2{font-size:17px;margin:0 0 16px}nav a{display:block;color:#455468;font-size:13px;padding:5px 8px;border-left:2px solid transparent}nav a:hover{background:#f5f7f9;text-decoration:none}nav a.sub{padding-left:20px;font-size:12px;color:#6b7787}
+main{min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:44px 56px 72px}
+.kicker{font-size:12px;letter-spacing:.13em;color:var(--accent);font-weight:700;text-transform:uppercase}
+h1{font-size:34px;line-height:1.25;letter-spacing:-.03em;margin:10px 0 12px}h2{font-size:24px;line-height:1.35;margin:48px 0 18px;padding-bottom:10px;border-bottom:1px solid var(--line)}h3{font-size:18px;margin:28px 0 10px}h4{font-size:15px;margin:20px 0 8px}
+.lead{font-size:17px;color:#48586a;max-width:900px}.meta{font-size:12px;color:var(--muted);margin:20px 0 28px}.notice{border-left:3px solid var(--accent);background:var(--accent-soft);padding:13px 17px;margin:20px 0;color:#334b61}.warning{border-left:3px solid var(--warn-line);background:var(--warn);padding:13px 17px;margin:18px 0}
+p{margin:9px 0 13px}ul,ol{padding-left:23px;margin:8px 0 16px}li{margin:4px 0}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:14px 0 22px}th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}th{background:#f2f5f8;font-weight:650;color:#344255}tr:nth-child(even) td{background:#fcfcfd}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:var(--code);padding:2px 5px;border-radius:3px}pre{background:#f4f6f8;border:1px solid var(--line);padding:16px;overflow:auto;border-radius:5px;font:12px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#243345}pre code{background:none;padding:0;font-size:inherit}
+.diagram{border:1px solid var(--line);background:#fbfcfd;padding:20px;margin:18px 0 24px;border-radius:5px;overflow:auto}.diagram svg{display:block;max-width:100%;height:auto;margin:auto}.caption{font-size:12px;color:var(--muted);margin-top:8px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.plainbox{border:1px solid var(--line);padding:14px 16px;border-radius:5px}.plainbox h3{margin:0 0 7px}.small{font-size:12px;color:var(--muted)}.tag{display:inline-block;border:1px solid var(--line);border-radius:3px;padding:1px 6px;font-size:11px;color:#526174;margin-right:4px}.endpoint{font-family:ui-monospace,monospace;font-size:12px;color:#244f76}.tocmark{scroll-margin-top:20px}.footer{margin-top:56px;border-top:1px solid var(--line);padding-top:18px;color:var(--muted);font-size:12px}
+@media(max-width:950px){.page{display:block;padding:12px}nav{position:relative;top:auto;max-height:none;margin-bottom:14px}nav .links{columns:2}main{padding:28px 22px}h1{font-size:29px}.cols{grid-template-columns:1fr}}
+@media print{body{background:#fff}.page{display:block;padding:0}nav{display:none}main{border:0;padding:0}.diagram,pre{break-inside:avoid}h2,h3{break-after:avoid}a{color:inherit}}
+</style>
+</head>
+<body>
+<div class="page">
+<nav aria-label="文档目录">
+  <div class="brand">ARCHITECTURE DOCUMENT</div>
+  <h2>Agent Capability Gateway</h2>
+  <div class="links">
+    <a href="#overview">01 设计目标与边界</a>
+    <a href="#concepts">02 核心概念</a>
+    <a href="#architecture">03 总体架构</a>
+    <a href="#identity">04 身份与授权</a>
+    <a href="#capability">05 能力管理模型</a>
+    <a href="#mcp">06 MCP 接口定义</a>
+    <a class="sub" href="#mcp-standard">标准协议接口</a>
+    <a class="sub" href="#mcp-skill">Skills Extension</a>
+    <a class="sub" href="#mcp-file">文件传输扩展</a>
+    <a class="sub" href="#mcp-discovery">能力发现扩展</a>
+    <a class="sub" href="#management-api">管理面 API</a>
+    <a class="sub" href="#errors">错误与兼容</a>
+    <a href="#flows">07 关键调用流程</a>
+    <a href="#data">08 数据模型</a>
+    <a href="#governance">09 运行治理与审计</a>
+    <a href="#security">10 安全设计</a>
+    <a href="#deployment">11 部署与运维</a>
+    <a href="#delivery">12 实施阶段</a>
+    <a href="#references">13 规范与参考</a>
+  </div>
+</nav>
+<main>
+<header>
+  <div class="kicker">Enterprise Software Architecture</div>
+  <h1>Agent Capability Gateway</h1>
+  <p class="lead">企业级智能体能力开放网关架构设计。统一管理业务能力的接入、发布、授权与调用，让自建 Agent 和组织已有的第三方 Agent 平台通过一致的接口安全使用业务系统能力。</p>
+  <div class="meta">架构设计稿｜版本 1.1｜2026-12-05｜适用：高校、能源企业及其他单组织独立部署场景</div>
+</header>
+
+<section id="overview" class="tocmark">
+<h2>01 设计目标与边界</h2>
+<h3>1.1 建设目标</h3>
+<p>本系统定位为企业内部的 Agent 能力开放与治理入口。它将已有业务系统 API、原生工具和下游 MCP 服务整理为可发现、可授权、可调用的能力资源，并向不同 Agent Runtime 提供统一接入方式。</p>
+<p>网关解决的是“谁可以通过哪个客户端，以什么身份，调用哪些业务能力，以及调用过程如何被治理和审计”。它不负责 Agent 的推理、对话、任务规划或工作流编排。</p>
+<div class="notice"><strong>部署模型：</strong>一所高校或一家企业独立部署一套网关实例。每套实例服务于一个组织，配置、凭证、用户映射和业务连接独立管理。本方案不设计 SaaS 多租户、租户间资源隔离或租户计费体系。</div>
+<h3>1.2 本期建设范围</h3>
+<table><thead><tr><th>纳入范围</th><th>说明</th></tr></thead><tbody>
+<tr><td>应用与接入方管理</td><td>管理能力应用、Agent Client、客户端凭证及其授权关系。</td></tr>
+<tr><td>MCP Server 与 Tool 管理</td><td>管理服务入口、工具定义、参数 Schema、执行来源、版本和发布状态。</td></tr>
+<tr><td>Skill 管理与分发</td><td>管理任务指引、说明文件及配套资源，通过 MCP Skills Extension 或兼容方式提供给 Agent。</td></tr>
+<tr><td>身份认证与能力授权</td><td>优先对接客户现有身份体系；网关维护客户端身份、能力授权及必要的用户身份映射。</td></tr>
+<tr><td>文件传输</td><td>提供受控上传下载、文件引用和必要的兼容通道。</td></tr>
+<tr><td>运行治理与审计</td><td>限流、超时、并发控制、调用日志、链路追踪和异常治理。</td></tr>
+</tbody></table>
+<h3>1.3 明确不在本期范围</h3>
+<p>模型管理与模型路由、Agent Runtime、对话记忆、Agent 工作流编排、通用任务调度平台、企业知识库本体建设均不属于本期网关职责。网关可以对接这些系统，但不承担其内部运行逻辑。</p>
+</section>
+
+<section id="concepts" class="tocmark">
+<h2>02 核心概念与职责边界</h2>
+<table><thead><tr><th>概念</th><th>定义</th><th>归属与职责</th></tr></thead><tbody>
+<tr><td><strong>Organization</strong></td><td>部署网关的单一组织，例如某高校或某能源企业。</td><td>部署上下文，不作为多租户管理模块；组织与部门信息优先从现有身份体系同步或查询。</td></tr>
+<tr><td><strong>User</strong></td><td>实际使用者，例如教师、员工、管理人员。</td><td>身份由客户现有 IdP / IAM 确认；网关只保存必要的 subject 映射和授权引用。</td></tr>
+<tr><td><strong>Client</strong></td><td>接入网关的 Agent 平台或客户端实例。</td><td>由网关登记、认证和授权，例如自建 Agent 平台、第三方高校 Agent 平台、IDE Agent。</td></tr>
+<tr><td><strong>Application</strong></td><td>面向业务场景组织、交付和授权的一组能力资源。</td><td>网关的主要能力管理和授权单元，例如人车检索、告警分析、设备运维。</td></tr>
+<tr><td><strong>Assistant</strong></td><td>面向最终用户的交互入口或任务助手。</td><td>由 Agent 平台管理，不是本期网关核心对象。一个助手可以组合多个应用能力，一个应用也可被多个助手使用。</td></tr>
+<tr><td><strong>MCP Server</strong></td><td>向 MCP Client 暴露 Tools、Resources、Prompts 或扩展能力的协议服务入口。</td><td>区分统一对外 Gateway MCP Endpoint 与内部 Remote MCP Server。外部 Agent 只配置 Gateway；上游 Server 由网关管理员登记。</td></tr>
+<tr><td><strong>Tool</strong></td><td>可被 Agent 请求执行的原子或业务级能力。</td><td>网关登记 Schema、来源、权限、风险、版本和执行策略。</td></tr>
+<tr><td><strong>Skill</strong></td><td>指导 Agent 完成特定任务的指令、流程知识和配套文件集合。</td><td>由网关分发和授权；Skill 的理解、激活和执行由 Agent Runtime 负责。</td></tr>
+<tr><td><strong>Resource</strong></td><td>可被读取的上下文、文件或结构化资源。</td><td>按资源 URI 和访问策略控制读取，不等同于可执行 Tool。</td></tr>
+</tbody></table>
+<div class="warning"><strong>边界约束：</strong>应用关联某个 Tool，不代表所有接入该应用的用户都自动获得该 Tool 对应的业务数据权限。Skill 可读权限也不意味着 Skill 中引用的 Tool 自动获得调用授权。</div>
+</section>
+
+<section id="architecture" class="tocmark">
+<h2>03 总体架构</h2>
+<p>整体分为管理面、协议接入与执行面、外部身份及业务系统三部分。管理面负责配置和发布；MCP 接入层负责协议会话、身份上下文、鉴权和治理；执行适配层将 Tool 请求路由到原生实现、业务 API 或下游 MCP Server。</p>
+<div class="notice"><strong>对外与对内的 MCP 边界：</strong>每个独立部署对外提供一个统一 Gateway MCP Endpoint，第三方 Agent 只连接此入口。EDU、ISC 等多个 Remote MCP Server 是网关内部的上游能力来源；没有 MCP Server 的 REST API 可通过 API Adapter 包装成 Tool。上游地址、凭证和内部拓扑不交给第三方 Agent。</div>
+<div class="diagram"><svg viewBox="0 0 960 260" role="img" aria-label="统一 Gateway MCP Endpoint 聚合 Native Tools、REST API Tools 和 EDU、ISC 上游 MCP Servers">
+<defs><marker id="agw-arrow" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0 L9 4 L0 8Z" fill="#718096"/></marker></defs>
+<g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" text-anchor="middle">
+<rect x="20" y="94" width="145" height="70" rx="5" fill="#edf3f8" stroke="#9db4c8"/><text x="92" y="122" font-size="14" font-weight="700" fill="#294b68">第三方 Agent</text><text x="92" y="145" font-size="11" fill="#53677b">Client + User 身份</text>
+<rect x="215" y="76" width="205" height="106" rx="5" fill="#eaf1f7" stroke="#7897b1" stroke-width="1.5"/><text x="317" y="105" font-size="15" font-weight="700" fill="#294b68">Gateway MCP</text><text x="317" y="129" font-size="12" fill="#53677b">统一外部 Endpoint</text><text x="317" y="151" font-size="11" fill="#53677b">OAuth · 授权 · 审计 · 路由</text><text x="317" y="169" font-size="10" fill="#53677b">/mcp</text>
+<rect x="475" y="24" width="190" height="58" rx="4" fill="#f8fafb" stroke="#b6c7d6"/><text x="570" y="49" font-size="13" font-weight="700" fill="#294b68">Native Tools</text><text x="570" y="68" font-size="10" fill="#647184">网关内置能力</text>
+<rect x="475" y="101" width="190" height="58" rx="4" fill="#f8fafb" stroke="#b6c7d6"/><text x="570" y="126" font-size="13" font-weight="700" fill="#294b68">REST API Adapter</text><text x="570" y="145" font-size="10" fill="#647184">API 映射为 MCP Tool</text>
+<rect x="475" y="178" width="190" height="58" rx="4" fill="#f8fafb" stroke="#b6c7d6"/><text x="570" y="203" font-size="13" font-weight="700" fill="#294b68">Remote MCP Adapter</text><text x="570" y="222" font-size="10" fill="#647184">上游发现、代理与隔离</text>
+<rect x="730" y="47" width="205" height="48" rx="4" fill="#edf5f0" stroke="#b3c9ba"/><text x="832" y="77" font-size="13" font-weight="700" fill="#345c42">EDU API / MCP Server</text>
+<rect x="730" y="107" width="205" height="48" rx="4" fill="#edf5f0" stroke="#b3c9ba"/><text x="832" y="137" font-size="13" font-weight="700" fill="#345c42">ISC API / MCP Server</text>
+<rect x="730" y="167" width="205" height="48" rx="4" fill="#edf5f0" stroke="#b3c9ba"/><text x="832" y="197" font-size="13" font-weight="700" fill="#345c42">其他内部系统</text>
+<path d="M165 129H215 M420 103H475 M420 129H475 M420 155H475 M665 207C700 207 690 71 730 71 M665 207C700 207 700 131 730 131 M665 207H730" fill="none" stroke="#718096" stroke-width="1.4" marker-end="url(#agw-arrow)"/>
+</g></svg><div class="caption">图 2｜外部单一 MCP 出口与内部多来源能力聚合。第三方 Agent 不直接连接 EDU / ISC 上游服务。</div></div>
+<div class="diagram">
+<svg viewBox="0 0 1000 600" role="img" aria-label="Agent Capability Gateway 总体架构图">
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="#718096"/></marker></defs>
+<rect x="15" y="15" width="970" height="570" rx="7" fill="#fff" stroke="#cbd5df"/>
+<text x="35" y="45" font-size="17" font-weight="700" fill="#26384a">接入方 / 使用者</text>
+<rect x="35" y="65" width="280" height="78" rx="5" fill="#edf3f8" stroke="#9db4c8"/><text x="175" y="95" text-anchor="middle" font-size="15" font-weight="700" fill="#294b68">自建 Agent 平台</text><text x="175" y="119" text-anchor="middle" font-size="12" fill="#53677b">Pi / DSH / 其他 Runtime</text>
+<rect x="360" y="65" width="280" height="78" rx="5" fill="#edf3f8" stroke="#9db4c8"/><text x="500" y="95" text-anchor="middle" font-size="15" font-weight="700" fill="#294b68">第三方 Agent 平台</text><text x="500" y="119" text-anchor="middle" font-size="12" fill="#53677b">高校 / 企业既有平台</text>
+<rect x="685" y="65" width="280" height="78" rx="5" fill="#f3f5f7" stroke="#c5cdd6"/><text x="825" y="95" text-anchor="middle" font-size="15" font-weight="700" fill="#3c4b5d">最终用户</text><text x="825" y="119" text-anchor="middle" font-size="12" fill="#647184">教师 / 员工 / 管理人员</text>
+<path d="M175 143 V185 H500 V215 M500 143 V215 M825 143 V185 H500" stroke="#718096" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+<rect x="35" y="215" width="930" height="250" rx="6" fill="#f8fafb" stroke="#8ea2b6" stroke-width="1.5"/>
+<text x="55" y="244" font-size="16" font-weight="700" fill="#294b68">Agent Capability Gateway（单组织独立部署）</text>
+<rect x="55" y="265" width="890" height="70" rx="4" fill="#edf3f8" stroke="#b6c7d6"/>
+<text x="500" y="290" text-anchor="middle" font-size="14" font-weight="700" fill="#294b68">管理面</text><text x="500" y="314" text-anchor="middle" font-size="12" fill="#53677b">Application / Client / Credential / MCP Server / Tool / Skill / Policy / Audit</text>
+<rect x="55" y="355" width="890" height="88" rx="4" fill="#fff" stroke="#b6c7d6"/>
+<text x="500" y="379" text-anchor="middle" font-size="14" font-weight="700" fill="#294b68">MCP 接入与执行面</text>
+<g font-size="12" fill="#3d5063" text-anchor="middle">
+<rect x="75" y="392" width="160" height="34" rx="3" fill="#f2f5f8" stroke="#ccd5de"/><text x="155" y="414">协议适配 / 会话</text>
+<rect x="255" y="392" width="160" height="34" rx="3" fill="#f2f5f8" stroke="#ccd5de"/><text x="335" y="414">身份上下文 / 鉴权</text>
+<rect x="435" y="392" width="160" height="34" rx="3" fill="#f2f5f8" stroke="#ccd5de"/><text x="515" y="414">限流 / 审计 / Trace</text>
+<rect x="615" y="392" width="140" height="34" rx="3" fill="#f2f5f8" stroke="#ccd5de"/><text x="685" y="414">Tool Router</text>
+<rect x="775" y="392" width="150" height="34" rx="3" fill="#f2f5f8" stroke="#ccd5de"/><text x="850" y="414">文件服务</text>
+</g>
+<path d="M500 465 V492 M175 492 H825" stroke="#718096" stroke-width="1.5" fill="none"/>
+<rect x="35" y="505" width="280" height="55" rx="4" fill="#edf5f0" stroke="#b3c9ba"/><text x="175" y="528" text-anchor="middle" font-size="13" font-weight="700" fill="#345c42">现有身份体系</text><text x="175" y="546" text-anchor="middle" font-size="11" fill="#587064">OIDC / OAuth / IAM / 组织架构</text>
+<rect x="360" y="505" width="280" height="55" rx="4" fill="#edf5f0" stroke="#b3c9ba"/><text x="500" y="528" text-anchor="middle" font-size="13" font-weight="700" fill="#345c42">业务系统与 API</text><text x="500" y="546" text-anchor="middle" font-size="11" fill="#587064">ISC / 业务服务 / 数据服务</text>
+<rect x="685" y="505" width="280" height="55" rx="4" fill="#edf5f0" stroke="#b3c9ba"/><text x="825" y="528" text-anchor="middle" font-size="13" font-weight="700" fill="#345c42">下游 MCP / 文件存储</text><text x="825" y="546" text-anchor="middle" font-size="11" fill="#587064">Remote MCP / Object Storage</text>
+</svg>
+<div class="caption">图 1｜逻辑架构。管理面与数据面可同进程部署，也可按负载拆分；逻辑边界应保持独立。</div>
+</div>
+<h3>3.1 管理面</h3>
+<p>管理面提供管理控制台和管理 REST API，负责应用、客户端、凭证、MCP Server、Tool、Skill、授权策略、版本发布和审计查询。管理面变更应经过权限校验并记录操作者、变更前后内容和发布时间。</p>
+<h3>3.2 MCP 接入与执行面</h3>
+<p>对外提供 MCP Server 地址。接入层完成协议协商、Client 认证、用户上下文解析、授权判定、请求治理和结果规范化。Tool Router 根据能力来源将调用转发至 Native Tool、API Tool 或 Remote MCP。</p>
+<h3>3.3 能力来源</h3>
+<table><thead><tr><th>来源类型</th><th>说明</th><th>适用场景</th></tr></thead><tbody>
+<tr><td>Native Tool</td><td>网关内置或配套服务实现的 Tool。</td><td>网关基础能力、轻量逻辑、统一封装的文件操作等。</td></tr>
+<tr><td>API Tool</td><td>将已有业务 HTTP API 映射为 MCP Tool，配置请求映射、响应映射和鉴权策略。</td><td>已有业务系统具备稳定 API，不希望重复开发 MCP Server。</td></tr>
+<tr><td>Remote MCP</td><td>代理或聚合已有下游 MCP Server 的能力。</td><td>已有团队独立建设 MCP 服务，或外部专业系统提供 MCP 接口。</td></tr>
+</tbody></table>
+</section>
+
+<section id="identity" class="tocmark">
+<h2>04 身份与授权模型</h2>
+<h3>4.1 身份体系原则</h3>
+<p>网关优先复用客户现有统一身份认证与组织管理体系。用户登录、密码、多因素认证、账号生命周期、部门组织维护等由客户 IdP / IAM 负责。网关不建设第二套完整用户中心，只保留必要的外部身份映射、授权策略和审计主体引用。</p>
+<table><thead><tr><th>身份类型</th><th>识别方式</th><th>用途</th></tr></thead><tbody>
+<tr><td>Client Identity</td><td>OAuth 2.0 Client Credentials、私钥 JWT、mTLS 或网关签发的客户端凭证。</td><td>确认哪个 Agent 平台或客户端正在访问网关。</td></tr>
+<tr><td>User Identity</td><td>由可信 IdP 签发的 OIDC ID Token / OAuth Access Token，或经可信后端交换得到的用户上下文。</td><td>确认实际操作用户，并映射到客户业务身份。</td></tr>
+<tr><td>Service Identity</td><td>网关访问下游服务时使用的服务身份或委托令牌。</td><td>访问业务 API、Remote MCP、对象存储等下游资源。</td></tr>
+</tbody></table>
+<div class="warning"><strong>禁止信任调用方自报身份：</strong>请求中的 <code>user_id</code>、HTTP 自定义头或 Agent Prompt 内容不能单独作为用户身份依据。用户身份必须来自可信令牌、受信任的身份代理或服务端身份交换流程，并校验签发者、受众、有效期和签名。</div>
+<h3>4.2 Client 授权与 User 授权分离</h3>
+<div class="notice"><strong>身份模型与部署边界：</strong>Client 表示发起请求的 Agent 应用，User 表示这次操作所代表的实际人员，两者必须分别验证和审计。优先使用客户 OIDC / OAuth IdP；每个独立部署服务一个组织，不采用 SaaS 多租户模型。不得把 Client 的身份当作 User 身份。</div>
+<p>一次 Tool 调用至少经过两类授权判断。首先判断 Client 是否被允许访问目标 Application / MCP Server / Tool；其次判断当前 User 是否具有执行该业务操作的权限。最终还应遵循下游业务系统的数据权限控制，网关不应通过一个高权限服务账号绕过业务系统原有的用户级授权。</p>
+<div class="diagram">
+<svg viewBox="0 0 900 370" role="img" aria-label="授权判定流程图">
+<defs><marker id="arr2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="#718096"/></marker></defs>
+<g font-size="13" fill="#26384a" text-anchor="middle">
+<rect x="320" y="15" width="260" height="45" rx="4" fill="#edf3f8" stroke="#9db4c8"/><text x="450" y="43">收到 MCP tools/call 请求</text>
+<path d="M450 60 V85" stroke="#718096" marker-end="url(#arr2)"/>
+<rect x="320" y="88" width="260" height="48" rx="4" fill="#f3f5f7" stroke="#c5cdd6"/><text x="450" y="117">验证 Client 凭证与接入状态</text>
+<path d="M450 136 V160" stroke="#718096" marker-end="url(#arr2)"/>
+<rect x="320" y="163" width="260" height="48" rx="4" fill="#f3f5f7" stroke="#c5cdd6"/><text x="450" y="192">解析可信 User Identity / 身份映射</text>
+<path d="M450 211 V235" stroke="#718096" marker-end="url(#arr2)"/>
+<rect x="320" y="238" width="260" height="48" rx="4" fill="#edf3f8" stroke="#9db4c8"/><text x="450" y="267">检查 Client × Application × Tool 授权</text>
+<path d="M320 262 H170 V310" stroke="#a45b50" fill="none" marker-end="url(#arr2)"/><text x="150" y="252" fill="#9b4c42" font-size="11">拒绝</text>
+<path d="M580 262 H730 V310" stroke="#718096" fill="none" marker-end="url(#arr2)"/>
+<rect x="55" y="312" width="230" height="42" rx="4" fill="#fff3f1" stroke="#d8aaa4"/><text x="170" y="338" fill="#8a433b">返回 403 / 审计拒绝原因</text>
+<rect x="615" y="312" width="230" height="42" rx="4" fill="#edf5f0" stroke="#b3c9ba"/><text x="730" y="338" fill="#345c42">调用下游并执行业务权限校验</text>
+</g>
+</svg>
+<div class="caption">图 2｜网关授权判定。下游业务系统仍须执行自身的数据范围和业务权限校验。</div>
+</div>
+<h3>4.3 授权维度</h3>
+<table><thead><tr><th>维度</th><th>控制内容</th><th>示例</th></tr></thead><tbody>
+<tr><td>Client 接入授权</td><td>客户端是否启用、允许连接哪些 MCP Server / Application。</td><td>高校第三方 Agent 平台仅被授权访问“校园综合服务”应用。</td></tr>
+<tr><td>能力授权</td><td>允许调用哪些 Tool、读取哪些 Skill / Resource。</td><td>允许查询告警，但不允许执行设备控制。</td></tr>
+<tr><td>User 授权</td><td>用户角色、部门、岗位或业务权限是否满足策略。</td><td>普通教师仅能查询本人有权访问的校园资源。</td></tr>
+<tr><td>数据范围授权</td><td>组织、区域、项目、设备、数据分类等范围。</td><td>能源企业员工只能访问所属厂区数据。</td></tr>
+<tr><td>风险策略</td><td>敏感操作是否需要确认、审批或额外认证。</td><td>批量导出、控制类操作需二次确认或审批。</td></tr>
+</tbody></table>
+<h3>4.4 推荐身份接入模式</h3>
+<ol>
+<li><strong>用户交互型 Client：</strong>用户在 Agent 平台登录客户 IdP，Agent 平台持有或通过后端安全传递受众正确的用户令牌，网关验证令牌并建立 User Context。</li>
+<li><strong>服务型 Client：</strong>仅有 Client Credentials 的后台自动化调用，可在明确授权范围内以服务身份执行；不得伪装成具体员工用户。</li>
+<li><strong>令牌交换：</strong>当下游业务系统需要自己的访问令牌时，优先采用 OAuth Token Exchange 或客户 IAM 支持的委托机制。若不支持，则使用受控身份映射和最小权限服务账号，并在审计中保留真实调用主体。</li>
+</ol>
+<p>网关的身份映射表只保存必要字段，例如 IdP issuer、subject、内部 user key、状态和同步时间。部门、岗位等属性尽量通过可信 Token Claim 或客户目录服务获取，并明确数据新鲜度。</p>
+<h4>下游业务系统用户标识映射</h4>
+<p>如果 ISC API 要求 <code>user_id</code>，网关以经过验证的 <code>(issuer, sub)</code> 查找目标系统映射，例如 <code>(https://idp.example.edu, teacher_001, ISC) → ISC_USER_10086</code>。映射缺失、停用或不唯一时拒绝调用，不使用 Agent 提供的值兜底。</p>
+<table><thead><tr><th>身份字段</th><th>来源</th><th>示例</th></tr></thead><tbody><tr><td>Client identity</td><td>Gateway 验证的 OAuth Client / mTLS 身份</td><td><code>client_id=campus-agent</code></td></tr><tr><td>User identity</td><td>客户 IdP 验证后的 subject</td><td><code>issuer=https://idp.example.edu, sub=teacher_001</code></td></tr><tr><td>下游身份</td><td>服务端身份映射记录</td><td><code>target_system=ISC, target_user_id=ISC_USER_10086</code></td></tr></tbody></table>
+</section>
+
+<section id="capability" class="tocmark">
+<h2>05 能力管理模型</h2>
+<h3>5.1 Application 是能力组织与授权单元</h3>
+<p>Application 面向业务场景组织一组能力资源。它可以包含多个 MCP Server、Tool、Skill 和 Resource，也可以引用其他应用提供的共享能力。应用用于交付和授权，不代表一个独立的 Agent 或对话助手。</p>
+<h3>5.2 资源关系</h3>
+<div class="diagram">
+<svg viewBox="0 0 900 390" role="img" aria-label="能力资源关系图">
+<defs><marker id="arr3" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="#718096"/></marker></defs>
+<g font-size="13" fill="#26384a" text-anchor="middle">
+<rect x="340" y="12" width="220" height="48" rx="4" fill="#edf3f8" stroke="#9db4c8"/><text x="450" y="41" font-weight="700">Application</text>
+<path d="M450 60 V90 H220 V120 M450 90 V120 M450 90 H680 V120" stroke="#718096" fill="none" marker-end="url(#arr3)"/>
+<rect x="100" y="123" width="240" height="50" rx="4" fill="#f3f5f7" stroke="#c5cdd6"/><text x="220" y="153">MCP Server（服务入口）</text>
+<rect x="380" y="123" width="140" height="50" rx="4" fill="#f3f5f7" stroke="#c5cdd6"/><text x="450" y="153">Skill</text>
+<rect x="560" y="123" width="240" height="50" rx="4" fill="#f3f5f7" stroke="#c5cdd6"/><text x="680" y="153">Resource</text>
+<path d="M220 173 V205 H220 V225 M220 205 H100 V225 M220 205 H340 V225 M450 173 V225 M680 173 V225" stroke="#718096" fill="none" marker-end="url(#arr3)"/>
+<rect x="30" y="228" width="140" height="48" rx="4" fill="#edf5f0" stroke="#b3c9ba"/><text x="100" y="257">Native Tool</text>
+<rect x="190" y="228" width="140" height="48" rx="4" fill="#edf5f0" stroke="#b3c9ba"/><text x="260" y="257">API Tool</text>
+<rect x="350" y="228" width="140" height="48" rx="4" fill="#edf5f0" stroke="#b3c9ba"/><text x="420" y="257">Remote MCP</text>
+<rect x="540" y="228" width="280" height="48" rx="4" fill="#fff" stroke="#c5cdd6"/><text x="680" y="257">Skill 文件 / 参考资料 / 模板</text>
+<path d="M100 276 V315 H450 M260 276 V315 M420 276 V315 M680 276 V315 H450 V340" stroke="#718096" fill="none" marker-end="url(#arr3)"/>
+<rect x="315" y="342" width="270" height="38" rx="4" fill="#edf3f8" stroke="#9db4c8"/><text x="450" y="366">统一鉴权、路由、治理与审计</text>
+</g>
+</svg>
+<div class="caption">图 3｜能力关系示意。Skill 可引用 Tool，但引用关系不构成 Tool 授权。</div>
+</div>
+<h3>5.3 Tool 定义与执行</h3>
+<p>Tool 对 Agent 暴露的 Input Schema 只包含 Agent 应提供的业务参数。<code>user_id</code>、<code>organization_id</code>、<code>request_id</code> 等可信上下文不得出现在该 Schema；网关在服务端按字段映射规则从验证后的上下文、映射库或网关生成值中注入。遇到 Agent 传入同名保留字段时拒绝请求，禁止静默采信。</p>
+<h4>ISC Tool Schema（Agent 可见）</h4>
+<pre><code>{
+  "name": "isc_person_search",
+  "description": "根据条件检索当前用户有权访问的人员信息",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "name": {"type": "string", "description": "人员姓名"},
+      "start_time": {"type": "string", "format": "date"},
+      "end_time": {"type": "string", "format": "date"}
+    },
+    "required": ["name"],
+    "additionalProperties": false
+  }
+}</code></pre>
+<h4>Agent 调用参数</h4>
+<pre><code>{"name":"张三","start_time":"2026-12-01","end_time":"2026-12-05"}</code></pre>
+<h4>服务端映射至 ISC API</h4>
+<table><thead><tr><th>ISC 目标字段</th><th>参数来源</th><th>处理约束</th></tr></thead><tbody><tr><td><code>name</code>、<code>start_time</code>、<code>end_time</code></td><td>Agent Tool arguments</td><td>按输入 Schema 校验</td></tr><tr><td><code>user_id</code></td><td>可信 User Context → ISC 身份映射</td><td>保留字段，由服务端注入并覆盖；Agent 不可见、不可覆盖</td></tr><tr><td><code>request_id</code></td><td>Gateway 生成</td><td>用于全链路追踪</td></tr></tbody></table>
+<pre><code>POST /api/person/search
+Authorization: Bearer &lt;ISC-scoped-token&gt;
+Content-Type: application/json
+X-Request-Id: gw-01J...
+
+{
+  "user_id": "ISC_USER_10086",
+  "name": "张三",
+  "start_time": "2026-12-01",
+  "end_time": "2026-12-05"
+}</code></pre>
+<div class="warning"><strong>下游认证：</strong>优先使用面向 ISC 的 OAuth Token Exchange / On-Behalf-Of 令牌；若 ISC 仅支持服务账号，则用最小权限服务凭证，并确认 ISC 如何落实用户级权限。不得把发给 Gateway 的 Client Token 原样转发给 ISC，因为该令牌的 audience 不是 ISC。</div>
+<p>每个 Tool 至少维护稳定名称、用途说明、输入 JSON Schema、输出约定、来源类型、执行目标、风险等级、超时、幂等策略、授权要求和版本。Tool 的名称应在其 MCP Server 命名空间内唯一；对外暴露时应避免不同来源的名称冲突。</p>
+<h3>5.4 Skill 定义与执行</h3>
+<p>管理台支持上传 ZIP 包或 Skill 目录，校验 <code>SKILL.md</code>、YAML frontmatter、目录结构、引用路径和文件大小；生成不可变版本及内容摘要。经审核后可绑定 Application、授权 Client、发布、停用、回滚和下线。网关保存、校验并分发 Skill，Agent Runtime 负责读取和执行。</p>
+<h4>上游 MCP Server 与 API Tool 管理</h4>
+<p>管理员可注册 EDU、ISC 等远程 MCP Server 的 Endpoint、传输方式和 Secret Reference，执行连接测试、发现 Tools、审核后发布选定能力。对于只有 REST API 的系统，在管理台配置 URL、HTTP 方法、Schema、参数映射、认证引用和响应转换，即可包装为 Tool；无需上传并运行任意 Server 二进制。</p>
+<p>Skill 是供 Agent Runtime 阅读和遵循的任务说明，可包含主说明文件、引用文档、模板和脚本说明。网关负责版本管理、授权和读取分发，不在网关内解释或执行 Skill 指令。Skill 中提到的 Tool 名称应声明依赖关系，供管理端检查完整性；实际调用仍逐次鉴权。</p>
+<h3>5.5 Tool 生命周期与版本</h3>
+<table><thead><tr><th>状态</th><th>含义</th><th>允许操作</th></tr></thead><tbody>
+<tr><td>Draft</td><td>编辑中，尚未对 Agent 发布。</td><td>编辑、校验、提交评审。</td></tr>
+<tr><td>Validated</td><td>Schema、执行目标、权限和依赖检查通过。</td><td>发布或退回修改。</td></tr>
+<tr><td>Published</td><td>当前可供授权 Client 使用。</td><td>新建后续版本、调整授权、停用。</td></tr>
+<tr><td>Deprecated</td><td>不建议新接入，仍在兼容期。</td><td>查询依赖、迁移、限制新增授权。</td></tr>
+<tr><td>Disabled</td><td>停止调用。</td><td>审计查询、必要时恢复或归档。</td></tr>
+</tbody></table>
+<p>已发布版本不应被原地覆盖。新版本发布前执行输入输出 Schema 兼容性检查，并允许应用在迁移窗口内固定使用某个版本。破坏性变更通过新版本发布；下线前检查 Skill、Application、Client 的引用关系，并提供迁移期限。</p>
+</section>
+
+<section id="mcp" class="tocmark">
+<h2>06 MCP 接口定义</h2>
+<p>本节区分 MCP 基础协议、MCP 扩展和网关自定义约定。实现时应以所采用的 MCP SDK 和目标协议版本为准；网关自定义接口不得伪装成官方标准方法。</p>
+<div class="notice">每个独立部署对外提供单一统一入口，例如 <code>https://gateway.example.org/mcp</code>。Endpoint 属于 Gateway；EDU、ISC 的多个 MCP Server 是内部上游来源。第三方 Agent 只需要配置 Gateway 的 MCP 地址与 OAuth 认证。HTTP 传输、协议版本和兼容方式应在部署配置中明确。</div>
+
+<h3 id="mcp-standard" class="tocmark">6.1 MCP 标准协议接口</h3>
+<table><thead><tr><th>方法</th><th>性质</th><th>用途</th><th>网关处理</th></tr></thead><tbody>
+<tr><td><code>initialize</code></td><td>标准</td><td>客户端与服务端初始化、协商协议版本及能力。</td><td>验证协议版本，返回网关支持的 capabilities 与 serverInfo。</td></tr>
+<tr><td><code>notifications/initialized</code></td><td>标准通知</td><td>客户端声明初始化完成。</td><td>完成会话状态切换；无响应体。</td></tr>
+<tr><td><code>ping</code></td><td>标准</td><td>连接存活检查。</td><td>快速返回，避免触发业务执行。</td></tr>
+<tr><td><code>tools/list</code></td><td>标准</td><td>列出当前调用主体可见的 Tools。</td><td>按 Client、User、Application 和策略过滤；支持分页游标。</td></tr>
+<tr><td><code>tools/call</code></td><td>标准</td><td>调用指定 Tool。</td><td>校验参数、执行授权、限流、路由和审计。</td></tr>
+<tr><td><code>resources/list</code></td><td>标准</td><td>列出可访问资源。</td><td>只返回授权范围内资源及 URI。</td></tr>
+<tr><td><code>resources/read</code></td><td>标准</td><td>读取资源内容。</td><td>按资源 URI 做访问控制和大小限制。</td></tr>
+<tr><td><code>prompts/list</code> / <code>prompts/get</code></td><td>标准，可选</td><td>提供服务端 Prompt 模板。</td><td>如本期不管理 Prompt，可不声明该 capability。</td></tr>
+<tr><td><code>notifications/cancelled</code></td><td>标准通知</td><td>客户端取消请求。</td><td>尽力传递取消信号至执行器和下游。</td></tr>
+</tbody></table>
+<h4>initialize 示例（示意）</h4>
+<pre><code>{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "initialize",
+  "params": {
+    "protocolVersion": "2025-11-25",
+    "capabilities": {
+      "roots": {"listChanged": true},
+      "sampling": {}
+    },
+    "clientInfo": {
+      "name": "campus-agent",
+      "version": "1.4.0"
+    }
+  }
+}</code></pre>
+<p>网关应返回双方可共同使用的协议版本、Server capabilities 和 serverInfo。示例中的协议版本仅用于展示字段结构，生产实现应按 SDK 支持范围与目标客户端协商，不应硬编码为唯一版本。</p>
+<h4>tools/list 示例（响应核心结构）</h4>
+<pre><code>{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "tools": [
+      {
+        "name": "person_search",
+        "title": "人员检索",
+        "description": "按授权条件检索人员信息",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "keyword": {"type": "string"},
+            "time_range": {"type": "string"}
+          },
+          "required": ["keyword"],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "nextCursor": null
+  }
+}</code></pre>
+<p>服务端只应返回当前主体可见且处于 Published 状态的 Tool。对于敏感 Tool，可进一步按用户身份和业务角色过滤。若工具描述本身包含敏感信息，也应遵循相同的可见性策略。</p>
+<h4>tools/call 示例（请求）</h4>
+<pre><code>{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": {
+    "name": "person_search",
+    "arguments": {
+      "keyword": "张某",
+      "time_range": "最近24小时"
+    }
+  }
+}</code></pre>
+<h4>tools/call 示例（成功响应）</h4>
+<pre><code>{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "result": {
+    "content": [
+      {"type": "text", "text": "检索完成，返回 2 条记录。"}
+    ],
+    "structuredContent": {
+      "total": 2,
+      "items": [
+        {"record_id": "r-1001", "display_name": "张某"}
+      ]
+    },
+    "isError": false
+  }
+}</code></pre>
+<p>实际输出应尽量采用结构化内容，并遵循当前 SDK / MCP 版本的结果格式。不得将无权限数据放入文本摘要、调试信息或错误详情。</p>
+
+<h3 id="mcp-skill" class="tocmark">6.2 MCP Skills Extension</h3>
+<p>Skill 优先使用 MCP Skills Extension 进行发现和读取。该扩展定义了 <code>skills/list</code>、<code>skills/get</code>，并利用 Resources 读取 Skill 文件；可选提供 <code>resources/directory/read</code> 以列出 Skill 目录内容。Skill 的执行仍由 Agent Runtime 负责。</p>
+<table><thead><tr><th>方法</th><th>用途</th><th>关键字段 / 行为</th></tr></thead><tbody>
+<tr><td><code>skills/list</code></td><td>列出当前主体可用 Skill。</td><td>返回 id、name、description、文件入口及版本信息（扩展或网关约定字段需明确标识）。</td></tr>
+<tr><td><code>skills/get</code></td><td>获取指定 Skill 的元数据与主说明内容。</td><td>以 Skill ID 或名称定位；验证 Client 和 User 对该 Skill 的读取权限。</td></tr>
+<tr><td><code>resources/read</code></td><td>读取 Skill 主文件或引用资源。</td><td>通过资源 URI 读取内容；逐个资源鉴权。</td></tr>
+<tr><td><code>resources/directory/read</code></td><td>可选：列出 Skill 附属文件目录。</td><td>仅返回授权可见的路径与文件信息。</td></tr>
+</tbody></table>
+<h4>skills/list（概念示例）</h4>
+<pre><code>{
+  "jsonrpc": "2.0",
+  "id": 10,
+  "method": "skills/list",
+  "params": {}
+}</code></pre>
+<p>响应字段以 SEP-2640 的最终规范为准。网关如需增加 Skill 版本、所属 Application、风险标签等管理信息，应放入扩展字段或独立管理 API，并明确这些字段不是所有 MCP Client 都必须理解的标准字段。</p>
+<h4>skills/get（概念示例）</h4>
+<pre><code>{
+  "jsonrpc": "2.0",
+  "id": 11,
+  "method": "skills/get",
+  "params": {"skillId": "alarm-analysis"}
+}</code></pre>
+<p>若目标 Client 不支持 Skills Extension，可提供兼容模式：由管理端生成 Skill 包或通过受控 HTTPS 资源地址读取。不要把 Skill 目录直接作为唯一分发方式，也不要将所有 Skill 内容一次性塞入 Agent 上下文。</p>
+
+<h3 id="mcp-file" class="tocmark">6.3 文件上传下载扩展</h3>
+<div class="warning"><strong>规范状态说明：</strong>MCP File Uploads and Downloads Extension（标识符 <code>io.modelcontextprotocol/files</code>）当前文档状态为 Draft，适用协议修订版 2026-07-28 及以后。它不是 2026-07-28 核心协议已经正式内置的通用文件接口。实现时应按 Draft 版本锁定兼容范围，并为未来规范变化保留适配层。</div>
+<table><thead><tr><th>环节</th><th>处理要求</th></tr></thead><tbody>
+<tr><td>Client 能力声明</td><td>客户端在请求元数据中声明其支持的上传 / 下载能力及可用传输方式。</td></tr>
+<tr><td>Server 能力发现</td><td>服务端通过适用版本定义的发现机制声明文件扩展支持情况。</td></tr>
+<tr><td>小文件传输</td><td>允许按扩展定义使用 inline 方式；必须限制大小和内容类型。</td></tr>
+<tr><td>大文件上传</td><td>通过 out-of-band upload target 传输；target 应短时有效并绑定一次性上传状态。</td></tr>
+<tr><td>文件下载</td><td>Tool 结果返回受控 download target；下载权限与原请求主体和文件记录关联。</td></tr>
+<tr><td>Gateway Relay</td><td>网关可代理或重写下游 target；必须绑定当前主体和 request state，不得透传调用方凭证。</td></tr>
+<tr><td>兼容通道</td><td>对不支持该扩展的 Client，提供受控 HTTPS 上传下载接口。</td></tr>
+</tbody></table>
+<p>建议采用“小文件网关代理、大文件对象存储直传”的实现策略。网关负责签发短时上传 / 下载地址、校验文件元数据和访问权限；对象存储负责实际大文件传输。视频等大文件不宜经由网关应用进程完整中转。</p>
+<h4>网关文件能力的安全约束</h4>
+<ul>
+<li>上传前后校验文件大小、扩展名、MIME、文件魔数和摘要；按业务要求进行恶意文件扫描。</li>
+<li>Upload / Download Target 使用短有效期、不可预测标识，绑定 Client、User、Application、Tool、文件 ID 和 request state。</li>
+<li>限制 target 重放、跨用户转用、跨应用访问和未完成请求的长期保留。</li>
+<li>不在日志中记录完整签名 URL、访问令牌或文件敏感内容。</li>
+<li>建立配额、过期清理、文件状态和下载审计；文件不是网盘，不提供无边界的个人文件管理能力。</li>
+</ul>
+<h4>与异步业务任务的关系</h4>
+<p>文件扩展解决传输，不自动解决长时间业务任务。对于视频分析、批量报表等长任务，业务 Tool 可返回任务标识和状态资源，Agent 通过查询状态或接收通知跟踪进度。网关只提供必要的任务状态透传、访问控制和审计，不建设通用调度平台。</p>
+
+<h3 id="mcp-discovery" class="tocmark">6.4 渐进式能力发现（网关自定义扩展）</h3>
+<p>当 Tool 数量较多，或第三方 Runtime 无法动态加载 Tool Schema 时，可采用“先搜索、再读取详情、最后调用”的渐进式发现方式。以下是网关自定义元工具，不属于 MCP 核心协议规定的方法名。</p>
+<table><thead><tr><th>自定义元工具</th><th>作用</th><th>主要参数</th></tr></thead><tbody>
+<tr><td><code>search_capabilities</code></td><td>按关键词、应用、类别搜索可用 Tool / Skill。</td><td>query、types、application_id、limit、cursor。</td></tr>
+<tr><td><code>get_capability_details</code></td><td>获取指定能力的完整说明、Schema、风险和依赖。</td><td>capability_id、version。</td></tr>
+<tr><td><code>invoke_capability</code></td><td>通过统一入口调用已授权 Tool。</td><td>capability_id、version、arguments、idempotency_key（适用时）。</td></tr>
+</tbody></table>
+<h4>search_capabilities 示例</h4>
+<pre><code>{
+  "query": "告警分析",
+  "types": ["tool", "skill"],
+  "application_id": "safety-operations",
+  "limit": 10
+}</code></pre>
+<h4>get_capability_details 示例</h4>
+<pre><code>{
+  "capability_id": "tool:alarm_search",
+  "version": "1.2.0"
+}</code></pre>
+<h4>invoke_capability 示例</h4>
+<pre><code>{
+  "capability_id": "tool:alarm_search",
+  "version": "1.2.0",
+  "arguments": {
+    "start_time": "2026-12-01T00:00:00+08:00",
+    "end_time": "2026-12-05T23:59:59+08:00"
+  }
+}</code></pre>
+<p>对支持动态工具加载的 Runtime，网关可在发现后返回直接 Tool Schema，使 Runtime 按需加载；对能力动态加载支持不足的客户端，保留元工具模式。两种模式都必须执行相同的逐次授权、参数校验和审计。</p>
+
+<h3 id="management-api" class="tocmark">6.5 网关管理面 REST API</h3>
+<p>以下为建议的管理 API 资源划分，属于网关自身管理接口，不是 MCP 标准协议。统一使用 HTTPS、JSON、分页和版本化路径；管理 API 只对管理控制台或受信任的自动化管理客户端开放。</p>
+<table><thead><tr><th>资源</th><th>方法与路径</th><th>用途</th></tr></thead><tbody>
+<tr><td>Applications</td><td><span class="endpoint">GET /api/v1/applications</span><br><span class="endpoint">POST /api/v1/applications</span><br><span class="endpoint">GET /api/v1/applications/{id}</span><br><span class="endpoint">PATCH /api/v1/applications/{id}</span><br><span class="endpoint">DELETE /api/v1/applications/{id}</span></td><td>应用列表、创建、详情、修改和归档。</td></tr>
+<tr><td>Clients</td><td><span class="endpoint">GET /api/v1/clients</span><br><span class="endpoint">POST /api/v1/clients</span><br><span class="endpoint">PATCH /api/v1/clients/{id}</span><br><span class="endpoint">POST /api/v1/clients/{id}/disable</span></td><td>接入方登记、状态管理和授权配置入口。</td></tr>
+<tr><td>Credentials</td><td><span class="endpoint">POST /api/v1/clients/{id}/credentials</span><br><span class="endpoint">POST /api/v1/credentials/{id}/rotate</span><br><span class="endpoint">POST /api/v1/credentials/{id}/revoke</span></td><td>凭证签发、轮换和吊销。密钥仅在创建时展示一次。</td></tr>
+<tr><td>Servers</td><td><span class="endpoint">GET /api/v1/mcp-servers</span><br><span class="endpoint">POST /api/v1/mcp-servers</span><br><span class="endpoint">PATCH /api/v1/mcp-servers/{id}</span><br><span class="endpoint">POST /api/v1/mcp-servers/{id}/publish</span></td><td>MCP Server 登记、配置、发布和停用。</td></tr>
+<tr><td>Tools</td><td><span class="endpoint">GET /api/v1/tools</span><br><span class="endpoint">POST /api/v1/tools</span><br><span class="endpoint">POST /api/v1/tools/{id}/validate</span><br><span class="endpoint">POST /api/v1/tools/{id}/versions</span><br><span class="endpoint">POST /api/v1/tools/{id}/publish</span></td><td>Tool 定义、校验、版本创建和发布。</td></tr>
+<tr><td>Skills</td><td><span class="endpoint">GET /api/v1/skills</span><br><span class="endpoint">POST /api/v1/skills</span><br><span class="endpoint">POST /api/v1/skills/{id}/versions</span><br><span class="endpoint">POST /api/v1/skills/{id}/publish</span></td><td>Skill 元数据、文件包、版本和发布。</td></tr>
+<tr><td>Policies</td><td><span class="endpoint">GET /api/v1/policies</span><br><span class="endpoint">POST /api/v1/policies</span><br><span class="endpoint">PATCH /api/v1/policies/{id}</span><br><span class="endpoint">POST /api/v1/grants</span><br><span class="endpoint">DELETE /api/v1/grants/{id}</span></td><td>授权策略与 Client / User / Application / Tool 的授权关系。</td></tr>
+<tr><td>Audit</td><td><span class="endpoint">GET /api/v1/audit/events</span><br><span class="endpoint">GET /api/v1/audit/events/{id}</span><br><span class="endpoint">GET /api/v1/audit/exports</span></td><td>调用审计、管理操作审计和合规导出。</td></tr>
+<tr><td>Identity</td><td><span class="endpoint">GET /api/v1/identity/providers</span><br><span class="endpoint">POST /api/v1/identity/mappings/sync</span><br><span class="endpoint">GET /api/v1/identity/mappings</span></td><td>身份提供方配置、映射同步和映射查询；不管理用户密码。</td></tr>
+</tbody></table>
+<h4>创建 Tool 示例</h4>
+<pre><code>POST /api/v1/tools
+Content-Type: application/json
+
+{
+  "application_id": "safety-operations",
+  "server_id": "safety-mcp",
+  "name": "alarm_search",
+  "title": "告警查询",
+  "source": {
+    "type": "api",
+    "method": "POST",
+    "target": "alarm-service",
+    "path": "/api/alarms/search"
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "start_time": {"type": "string", "format": "date-time"},
+      "end_time": {"type": "string", "format": "date-time"}
+    },
+    "required": ["start_time", "end_time"],
+    "additionalProperties": false
+  },
+  "risk_level": "read",
+  "timeout_ms": 8000
+}</code></pre>
+<h4>管理 API 通用约定</h4>
+<ul>
+<li>列表接口统一支持 <code>limit</code>、<code>cursor</code>、<code>sort</code> 和筛选条件；返回 <code>items</code>、<code>next_cursor</code>。</li>
+<li>写接口支持 <code>Idempotency-Key</code> 或明确的幂等语义；更新接口建议使用 <code>ETag</code> / <code>If-Match</code> 防止并发覆盖。</li>
+<li>管理操作必须检查操作者的管理权限，并记录操作者、时间、对象、变更摘要和结果。</li>
+<li>凭证明文只在创建或轮换时返回一次；列表和详情接口不得回显 Secret。</li>
+<li>管理面与 MCP 数据面应使用不同的路由前缀、认证策略和网络访问控制。</li>
+</ul>
+
+<h3 id="errors" class="tocmark">6.6 错误处理与协议兼容</h3>
+<p>错误应区分 JSON-RPC 协议层错误、MCP 工具执行错误和网关业务错误。不要把所有失败都包装成 HTTP 200 的普通文本，也不要在错误消息中暴露下游地址、凭证、SQL 或堆栈。</p>
+<table><thead><tr><th>类别</th><th>示例</th><th>处理建议</th></tr></thead><tbody>
+<tr><td>协议 / 参数错误</td><td>未知方法、参数结构错误、Schema 校验失败。</td><td>按 JSON-RPC / MCP 规范返回对应错误；明确指出可修正字段。</td></tr>
+<tr><td>认证失败</td><td>凭证无效、令牌过期、签名校验失败。</td><td>返回认证错误；不泄露凭证校验细节。</td></tr>
+<tr><td>授权拒绝</td><td>Client 未授权、User 无业务权限、资源不可见。</td><td>拒绝执行并审计；必要时对外统一错误描述，避免资源枚举。</td></tr>
+<tr><td>能力状态错误</td><td>Tool 未发布、已停用、版本不存在。</td><td>返回稳定错误码和可用版本提示（仅在允许披露时）。</td></tr>
+<tr><td>治理限制</td><td>限流、并发超限、配额不足。</td><td>返回可重试性和建议等待时间；适用时提供 Retry-After。</td></tr>
+<tr><td>下游错误</td><td>业务 API 超时、Remote MCP 不可用。</td><td>记录下游错误分类与 Trace ID；对外隐藏内部敏感细节。</td></tr>
+<tr><td>业务执行错误</td><td>业务规则不满足、数据不存在、业务拒绝。</td><td>使用结构化业务错误，避免与协议错误混淆。</td></tr>
+</tbody></table>
+<p>建议维护稳定的网关错误码命名空间，例如 <code>GW_AUTHN_FAILED</code>、<code>GW_AUTHZ_DENIED</code>、<code>GW_TOOL_DISABLED</code>、<code>GW_RATE_LIMITED</code>、<code>GW_UPSTREAM_TIMEOUT</code>。这些是网关业务错误码约定，不是 JSON-RPC 标准错误码。</p>
+<table><thead><tr><th>客户端能力</th><th>首选方式</th><th>兼容降级</th></tr></thead><tbody>
+<tr><td>标准 MCP Tools</td><td><code>tools/list</code> + <code>tools/call</code></td><td>不支持动态加载时使用元工具。</td></tr>
+<tr><td>Skills Extension</td><td><code>skills/list</code> + <code>skills/get</code> + Resources</td><td>通过受控 HTTPS 资源或 Skill 包交付。</td></tr>
+<tr><td>Files Extension</td><td>按 Draft 规范协商并使用 upload / download target。</td><td>受控 HTTPS 上传下载 API。</td></tr>
+<tr><td>渐进式发现</td><td>网关自定义元工具。</td><td>普通搜索 REST API 或管理端生成静态能力清单。</td></tr>
+<tr><td>用户身份委托</td><td>OIDC / OAuth 令牌或可信 Token Exchange。</td><td>受控身份映射 + 最小权限服务账号；不得信任自报 user_id。</td></tr>
+</tbody></table>
+</section>
+
+<section id="flows" class="tocmark">
+<h2>07 关键调用流程</h2>
+<h3>7.1 外部 Agent 调用业务 Tool</h3>
+<ol>
+<li>管理员在网关登记 Client，配置认证方式，并将 Client 授权给指定 Application。</li>
+<li>管理员登记 Tool，配置 API / Native / Remote MCP 来源，完成 Schema 校验和发布。</li>
+<li>用户登录第三方 Agent 平台，平台通过可信方式获得用户身份令牌或委托上下文。</li>
+<li>Agent 平台连接网关 MCP Endpoint，完成初始化和认证。</li>
+<li>Agent 调用 <code>tools/list</code> 发现当前主体可见能力，或使用渐进式元工具搜索。</li>
+<li>Agent 通过 <code>tools/call</code> 发起调用。网关校验 Client、User、Application、Tool 和参数。</li>
+<li>网关将请求路由至下游，按配置传递委托身份或最小权限服务身份。</li>
+<li>下游业务系统执行自身业务与数据权限校验，返回结果。</li>
+<li>网关规范化结果，记录调用审计和 Trace ID，再返回 Agent。</li>
+</ol>
+<h3>7.1.1 Agent Client → Gateway → ISC API 身份传播时序</h3>
+<div class="diagram"><svg viewBox="0 0 960 450" role="img" aria-label="Agent Client、Gateway、客户 IdP、身份映射库、令牌交换服务与 ISC API 之间的调用时序">
+<defs><marker id="seq-arrow" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0 L9 4 L0 8Z" fill="#718096"/></marker><marker id="seq-teal" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0 L9 4 L0 8Z" fill="#315b82"/></marker></defs>
+<g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" text-anchor="middle">
+<g fill="#edf3f8" stroke="#9db4c8"><rect x="8" y="10" width="130" height="38" rx="4"/><rect x="170" y="10" width="130" height="38" rx="4"/><rect x="332" y="10" width="130" height="38" rx="4"/><rect x="494" y="10" width="130" height="38" rx="4"/><rect x="656" y="10" width="130" height="38" rx="4"/><rect x="818" y="10" width="130" height="38" rx="4"/></g>
+<g fill="#294b68" font-size="11" font-weight="700"><text x="73" y="34">Agent Client</text><text x="235" y="34">Gateway</text><text x="397" y="34">客户 IdP</text><text x="559" y="34">身份映射库</text><text x="721" y="34">Token Exchange</text><text x="883" y="34">ISC API</text></g>
+<g stroke="#c5cdd6" stroke-dasharray="4 4"><path d="M73 48V430"/><path d="M235 48V430"/><path d="M397 48V430"/><path d="M559 48V430"/><path d="M721 48V430"/><path d="M883 48V430"/></g>
+<g fill="none" stroke="#718096" stroke-width="1.4" marker-end="url(#seq-arrow)">
+<path d="M73 78H235"/><path d="M235 120H397"/><path d="M397 151H235"/><path d="M235 185H559"/><path d="M559 216H235"/><path d="M235 250H721"/><path d="M721 281H235"/><path d="M235 315H883"/><path d="M883 346H235"/><path d="M235 380H73"/>
+</g>
+<g fill="#334b61" font-size="10"><text x="154" y="70">1. tools/call + Gateway Token</text><text x="316" y="112">2. 校验 iss / aud / sub</text><text x="316" y="143">3. 返回可信身份声明</text><text x="397" y="177">4. 查 issuer + sub + ISC</text><text x="397" y="208">5. 返回 ISC user_id</text><text x="478" y="242">6. 申请 ISC audience 令牌（可选）</text><text x="478" y="273">7. 返回短期 ISC 令牌</text><text x="559" y="307">8. 注入 user_id + 业务参数</text><text x="559" y="338">9. ISC 做下游业务授权</text><text x="154" y="372">10. 规范化结果 + request_id 审计</text></g>
+<g fill="#315b82" font-size="10" font-weight="700"><text x="235" y="404">Server-side only：保留字段由可信上下文映射，Agent 不可覆盖</text></g>
+</g></svg>
+<div class="caption">图 5｜Client 身份、User 身份、下游 user_id 与目标资源令牌分别处理；没有 OBO 能力时跳过 Token Exchange，按服务账号策略执行。</div>
+<div class="diagram"><table><thead><tr><th>参与方</th><th>动作与校验</th></tr></thead><tbody>
+<tr><td>Agent Client → Gateway</td><td>以 Client 凭证和面向 Gateway 的 OAuth Token 调用 <code>tools/call(isc_person_search)</code>；只传 Schema 中的业务字段。</td></tr>
+<tr><td>Gateway 认证</td><td>验证 token 签名、issuer、audience、过期时间与 scopes，解析 <code>client_id</code> 和可信 User subject。</td></tr>
+<tr><td>Gateway 授权</td><td>检查 Client、User、Application、Tool、数据范围和风险策略；失败即拒绝并审计。</td></tr>
+<tr><td>Gateway 身份映射</td><td>按 issuer + subject + target_system=ISC 查询映射，取得 ISC <code>user_id</code>；无有效映射时拒绝。</td></tr>
+<tr><td>Gateway 参数注入</td><td>将 Agent 业务参数与可信 <code>user_id</code>、网关生成的 <code>request_id</code> 合并；保留字段不可由 Agent 覆盖。</td></tr>
+<tr><td>Gateway 下游认证</td><td>选择 ISC 最小权限服务账号，或执行面向 ISC audience 的 Token Exchange / OBO。禁止转发与 ISC 无关的 Client Token。</td></tr>
+<tr><td>Gateway → ISC API</td><td>调用 <code>POST /api/person/search</code>，ISC 继续执行自身用户和数据范围授权。</td></tr>
+<tr><td>响应与审计</td><td>Gateway 规范化响应并返回 Agent；记录 request/trace ID、Client、User、Tool 版本、身份映射版本、认证模式、下游状态和耗时，不记录 Token。</td></tr>
+</tbody></table><div class="caption">图 5｜身份与参数沿可信服务端链路传播；用户标识不由 Agent 传入。</div></div>
+<h3>7.2 Skill 使用流程</h3>
+<ol>
+<li>Agent 通过 <code>skills/list</code> 获取当前可读 Skill 列表。</li>
+<li>Agent 根据任务调用 <code>skills/get</code>，再按需读取 Skill 引用资源。</li>
+<li>Agent Runtime 自行判断是否激活 Skill，并按照其说明组织任务。</li>
+<li>Skill 引用的 Tool 仍需通过标准 <code>tools/call</code> 调用，并执行独立授权。</li>
+</ol>
+<h3>7.3 文件上传与处理流程</h3>
+<ol>
+<li>Agent 发起需要文件的 Tool 调用，或按扩展约定申请上传 target。</li>
+<li>网关校验主体、应用、工具和文件策略，生成短时上传 target。</li>
+<li>Client 将文件上传至网关代理或对象存储；上传完成后网关校验文件状态、摘要和安全检测结果。</li>
+<li>Agent 调用业务 Tool 时传递网关签发的文件引用，而不是任意外部路径。</li>
+<li>业务处理完成后，Tool 返回结果文件引用或下载 target。</li>
+<li>网关在下载时重新检查主体和文件访问权限，并记录下载审计。</li>
+</ol>
+</section>
+
+<section id="data" class="tocmark">
+<h2>08 核心数据模型</h2>
+<p>以下为逻辑实体，不要求一张实体对应一张物理表。实现时可按实际数据库设计拆分主表、版本表、关系表和审计表。</p>
+<table><thead><tr><th>实体</th><th>关键字段</th><th>说明</th></tr></thead><tbody>
+<tr><td>Application</td><td>id、key、name、description、status</td><td>业务能力应用。</td></tr>
+<tr><td>Client</td><td>id、client_key、name、client_type、auth_method、status</td><td>Agent 平台或客户端实例。</td></tr>
+<tr><td>Credential</td><td>id、client_id、secret_hash / public_key、expires_at、revoked_at</td><td>客户端认证凭证；Secret 不明文存储。</td></tr>
+<tr><td>IdentityProvider</td><td>id、issuer、discovery_url、jwks_uri、audience、claim_mapping</td><td>客户现有身份提供方配置。</td></tr>
+<tr><td>UserIdentityMapping</td><td>idp_issuer、subject、internal_user_key、status、synced_at</td><td>必要的外部身份映射，不承载密码。</td></tr>
+<tr><td>TargetIdentityMapping</td><td>issuer、subject、target_system、target_user_id、status、updated_at</td><td>可信 User 到 ISC 等下游系统用户标识映射；对 (issuer, subject, target_system) 建唯一约束并支持撤销。</td></tr>
+<tr><td>SecretReference</td><td>provider、secret_key、rotation_state</td><td>Tool 与上游 MCP 只保存密钥库引用，不保存或导出凭证明文。</td></tr>
+<tr><td>OrganizationUnitRef</td><td>external_org_id、name、parent_id、source</td><td>可选的部门 / 院系引用或缓存。</td></tr>
+<tr><td>MCPServer</td><td>id、server_key、endpoint、transport、status</td><td>协议服务入口。</td></tr>
+<tr><td>Tool / ToolVersion</td><td>id、server_id、name、version、schema、source_type、risk_level、status</td><td>工具定义及不可变发布版本。</td></tr>
+<tr><td>Skill / SkillVersion</td><td>id、name、version、manifest、content_ref、status</td><td>Skill 元数据、内容包及版本。</td></tr>
+<tr><td>Resource</td><td>id、uri、resource_type、content_ref、policy_id</td><td>可读取资源及其访问策略。</td></tr>
+<tr><td>ApplicationCapability</td><td>application_id、capability_type、capability_id、version_constraint</td><td>应用与能力资源的关联。</td></tr>
+<tr><td>Grant / Policy</td><td>subject_type、subject_id、resource_type、resource_id、actions、conditions</td><td>Client、User、角色与能力资源之间的授权。</td></tr>
+<tr><td>FileObject</td><td>id、storage_key、owner_subject、application_id、mime、size、checksum、expires_at</td><td>文件元数据和受控存储引用。</td></tr>
+<tr><td>InvocationAudit</td><td>trace_id、client_id、user_subject、tool_version、decision、duration、result_code</td><td>调用与授权审计。</td></tr>
+</tbody></table>
+<h3>8.1 关系约束</h3>
+<ul>
+<li>一个 Application 可关联多个 MCP Server、Tool、Skill 和 Resource；同一 Tool 可被多个 Application 引用，但授权需分别建立。</li>
+<li>一个 Client 可获准访问多个 Application；每项授权可进一步限定 Tool、Skill 或 Resource。</li>
+<li>Credential 从属于 Client；凭证轮换不应改变 Client 的业务授权关系。</li>
+<li>用户身份映射以 IdP issuer + subject 作为稳定外部身份键，不能仅用可能重复的用户名或显示名称。</li>
+<li>ToolVersion、SkillVersion 发布后不可原地修改；调用审计必须记录实际使用的版本。</li>
+</ul>
+</section>
+
+<section id="governance" class="tocmark">
+<h2>09 运行治理与审计</h2>
+<table><thead><tr><th>治理项</th><th>设计要求</th></tr></thead><tbody>
+<tr><td>超时</td><td>按 Tool 配置超时；区分连接、读取和总执行超时。</td></tr>
+<tr><td>并发</td><td>按 Client、Application、Tool 和下游服务设置并发上限。</td></tr>
+<tr><td>限流</td><td>支持请求频率、突发流量和必要的日配额控制。</td></tr>
+<tr><td>熔断</td><td>下游持续失败时暂时阻断，避免故障扩散。</td></tr>
+<tr><td>重试</td><td>只对明确可安全重试的请求启用；写操作默认不自动重试。</td></tr>
+<tr><td>幂等</td><td>对创建、提交等写操作支持 Idempotency-Key，并在业务端配合实现。</td></tr>
+<tr><td>取消</td><td>接收 MCP 取消通知并尽力向执行器、下游请求传递取消信号。</td></tr>
+<tr><td>结果大小</td><td>限制 Tool 文本、结构化结果和文件引用数量；大内容转为受控 Resource / File。</td></tr>
+<tr><td>隔离</td><td>不同 Client 的会话上下文、凭证和缓存不得混用；Remote MCP 凭证单独保管。</td></tr>
+</tbody></table>
+<h3>9.1 可观测性</h3>
+<p>每次请求生成或接收统一 Trace ID，并贯通 Agent Client、Gateway、Tool Router、下游 MCP / API 和业务服务。日志记录调用主体、应用、Tool 及版本、授权结果、耗时、下游状态和结果码。对敏感参数采用字段级脱敏或仅记录摘要，不默认记录完整业务数据。</p>
+<h3>9.2 审计事件</h3>
+<ul>
+<li>认证成功 / 失败、凭证签发 / 轮换 / 吊销。</li>
+<li>Tool / Skill 创建、修改、校验、发布、停用和版本切换。</li>
+<li>授权授予、撤销、策略变更和拒绝原因。</li>
+<li>Tool 调用开始、结束、超时、取消、失败及下游错误分类。</li>
+<li>文件上传、下载、删除、过期清理和安全扫描结果。</li>
+<li>管理操作的操作者、来源地址、时间、变更摘要和结果。</li>
+</ul>
+</section>
+
+<section id="security" class="tocmark">
+<h2>10 安全设计</h2>
+<h3>10.1 最小权限与信任边界</h3>
+<ul>
+<li>管理面与 MCP 数据面使用独立认证策略；管理接口不应暴露给普通 Agent Client。</li>
+<li>Client 凭证可撤销、可轮换、可设置有效期；优先使用标准 OAuth 机制、私钥 JWT 或 mTLS，避免长期共享静态密钥。</li>
+<li>用户身份必须来自可信身份提供方；对 issuer、audience、签名、有效期和必要的 nonce / state 进行校验。</li>
+<li>网关调用下游时优先使用用户委托身份；无法委托时使用最小权限服务身份，并保留真实调用主体审计。</li>
+<li>Remote MCP 的下游凭证由网关安全保管，不能将下游密钥返回给 Client。</li>
+</ul>
+<h3>10.2 Tool 风险分级</h3>
+<table><thead><tr><th>级别</th><th>典型能力</th><th>控制措施</th></tr></thead><tbody>
+<tr><td>Read</td><td>查询、检索、读取统计信息。</td><td>身份与数据范围鉴权、敏感字段脱敏、结果大小限制。</td></tr>
+<tr><td>Write</td><td>创建记录、更新业务信息、提交工单。</td><td>明确用户授权、幂等保护、关键字段审计；必要时用户确认。</td></tr>
+<tr><td>Action</td><td>设备控制、批量操作、影响生产运行的操作。</td><td>强授权、二次确认或审批、操作范围限制、完整审计和回滚预案。</td></tr>
+<tr><td>Export</td><td>批量数据导出、敏感文件生成。</td><td>数据脱敏、导出审批、文件有效期、下载审计和水印（如适用）。</td></tr>
+</tbody></table>
+<h3>10.3 Prompt Injection 与不可信内容</h3>
+<p>网关不能依靠 Prompt 文本判断权限。来自 Skill、Resource、网页、文件和业务数据的内容均应视为数据，而不是授权指令。真正的权限边界必须在每次 Tool 调用和 Resource 读取时由网关与下游系统执行。</p>
+<h3>10.4 文件安全</h3>
+<p>文件上传后先进入隔离或待检测状态；根据文件类型和业务风险执行 MIME / 魔数校验、恶意文件扫描和内容策略检查。下载链接不应长期有效；访问控制应在签发和实际下载时均得到保障。</p>
+</section>
+
+<section id="deployment" class="tocmark">
+<h2>11 部署与运维</h2>
+<h3>11.1 推荐部署形态</h3>
+<p>本期可采用模块化单体部署：管理 API、MCP Endpoint、授权服务、Tool Router、文件元数据服务和审计模块共享一套核心服务与数据库，但代码模块和接口边界清晰。文件实体存储使用客户已有对象存储或兼容 S3 的存储服务。随着并发或隔离要求增加，再将 MCP 数据面、文件代理或异步执行适配器拆分部署。</p>
+<div class="diagram">
+<svg viewBox="0 0 900 330" role="img" aria-label="部署拓扑示意图">
+<g font-size="13" fill="#26384a" text-anchor="middle">
+<rect x="300" y="12" width="300" height="42" rx="4" fill="#edf3f8" stroke="#9db4c8"/><text x="450" y="38" font-weight="700">组织内部网络 / 受控入口</text>
+<path d="M450 54 V82" stroke="#718096"/>
+<rect x="120" y="84" width="660" height="150" rx="5" fill="#fbfcfd" stroke="#aebbc8"/>
+<text x="450" y="108" font-weight="700">Agent Capability Gateway</text>
+<rect x="145" y="124" width="190" height="82" rx="4" fill="#edf3f8" stroke="#b6c7d6"/><text x="240" y="153">管理 API / 控制台</text><text x="240" y="178" font-size="11" fill="#647184">配置 / 发布 / 授权</text>
+<rect x="355" y="124" width="190" height="82" rx="4" fill="#edf3f8" stroke="#b6c7d6"/><text x="450" y="153">MCP Endpoint</text><text x="450" y="178" font-size="11" fill="#647184">认证 / 路由 / 治理</text>
+<rect x="565" y="124" width="190" height="82" rx="4" fill="#edf3f8" stroke="#b6c7d6"/><text x="660" y="153">文件与审计</text><text x="660" y="178" font-size="11" fill="#647184">对象引用 / 日志</text>
+<path d="M450 234 V260 M240 260 H660" stroke="#718096"/>
+<rect x="90" y="265" width="210" height="48" rx="4" fill="#edf5f0" stroke="#b3c9ba"/><text x="195" y="294">关系数据库</text>
+<rect x="345" y="265" width="210" height="48" rx="4" fill="#edf5f0" stroke="#b3c9ba"/><text x="450" y="294">对象存储</text>
+<rect x="600" y="265" width="210" height="48" rx="4" fill="#edf5f0" stroke="#b3c9ba"/><text x="705" y="294">日志 / 监控系统</text>
+</g>
+</svg>
+<div class="caption">图 4｜单组织部署拓扑示意。实际网络分区、HA 和数据库部署按客户基础设施要求确定。</div>
+</div>
+<h3>11.2 关键运维要求</h3>
+<ul>
+<li>配置、Tool Schema、Skill 包和授权策略应支持备份、版本追踪和环境迁移。</li>
+<li>凭证、OIDC Client Secret、下游 API 密钥应进入密钥管理设施或受控加密配置，不写入代码仓库。</li>
+<li>提供健康检查、依赖检查、配置校验、日志轮转和审计保留策略。</li>
+<li>生产环境启用 TLS；管理面建议置于内网或受控访问网络。</li>
+<li>支持灰度发布和快速停用高风险 Tool；下游不可用时应有清晰的降级行为。</li>
+</ul>
+</section>
+
+<section id="delivery" class="tocmark">
+<h2>12 实施阶段</h2>
+<table><thead><tr><th>阶段</th><th>建设内容</th><th>阶段验收重点</th></tr></thead><tbody>
+<tr><td>阶段一：基础网关</td><td>单组织部署、Client 管理、凭证、OIDC 接入、Application、MCP 标准 Tools、API Tool、基础授权与审计。</td><td>一个自建 Agent 和一个第三方 MCP Client 能够安全接入并调用一个真实业务 API Tool。</td></tr>
+<tr><td>阶段二：能力管理完善</td><td>Tool 版本、Native / Remote MCP、Skill 管理与分发、渐进式发现、授权策略完善。</td><td>多个应用和 Client 可独立授权；Tool 版本变更可控；Skill 可按需读取。</td></tr>
+<tr><td>阶段三：文件与运行治理</td><td>文件上传下载扩展试点、HTTPS 兼容通道、限流、并发、熔断、链路追踪和完整审计。</td><td>大文件链路可控；故障可定位；越权、重放和异常流量有防护。</td></tr>
+<tr><td>阶段四：生产强化</td><td>安全评估、压力测试、备份恢复、监控告警、灰度发布和运维手册。</td><td>通过组织内部安全与运行验收，具备持续运维能力。</td></tr>
+</tbody></table>
+<h3>12.1 首个试点建议</h3>
+<p>优先选择一个只读、业务边界清晰的场景作为试点，例如告警查询或设备信息检索。先打通“第三方 Agent → 网关 → 身份认证 → Tool 授权 → 业务 API → 审计”的完整链路，再引入写操作、文件和高风险能力。</p>
+</section>
+
+<section id="references" class="tocmark">
+<h2>13 规范与参考资料</h2>
+<table><thead><tr><th>资料</th><th>用途与状态</th></tr></thead><tbody>
+<tr><td><a href="https://blog.modelcontextprotocol.io/posts/2026-07-28/" target="_blank" rel="noopener">MCP 2026-07-28 Release</a></td><td>协议版本发布说明与相关变化。实现应同时核对对应版本的规范正文及 SDK 支持情况。</td></tr>
+<tr><td><a href="https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/seps/2640-skills-extension.mdx" target="_blank" rel="noopener">SEP-2640 Skills Extension</a></td><td>Skills Extension，Final Extensions Track；定义 Skill 发现、获取及基于 Resources 读取 Skill 内容的机制。</td></tr>
+<tr><td><a href="https://github.com/modelcontextprotocol/experimental-ext-file-uploads/blob/main/specification/draft/file-uploads.md" target="_blank" rel="noopener">File Uploads and Downloads Extension</a></td><td>扩展标识符 <code>io.modelcontextprotocol/files</code>，文档状态 Draft，适用 2026-07-28 及以后协议修订版。部署时需锁定具体草案版本并验证客户端兼容性。</td></tr>
+<tr><td><a href="https://modelcontextprotocol.io/specification/" target="_blank" rel="noopener">MCP Specification</a></td><td>标准协议方法、传输、授权与能力协商的规范入口。</td></tr>
+</tbody></table>
+<div class="warning"><strong>实施注意：</strong>MCP 扩展的状态和字段可能随规范演进而变化。开发前应锁定 MCP 协议修订版、SDK 版本及扩展草案 commit / revision，建立协议兼容测试。本文的网关自定义元工具、管理 REST API 和部分管理字段均属于本系统约定，不应当作 MCP 官方标准。</div>
+</section>
+
+<div class="footer">
+  <p><strong>文档说明</strong>：本文件为 Agent Capability Gateway 的架构设计基线，供方案评审、接口细化和研发拆分使用。具体协议字段以实施时锁定的官方规范和 SDK 类型定义为准。</p>
+  <p>Agent Capability Gateway · Architecture Design · 2026</p>
+</div>
+</main>
+</div>
+</body>
+</html>
